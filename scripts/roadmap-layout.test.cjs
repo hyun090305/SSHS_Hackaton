@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { build, normalizeView, fit, zoomAt } = require('../roadmap-layout.js');
+const { build, buildSpine, normalizeView, fit, zoomAt } = require('../roadmap-layout.js');
 
 const goals = (count, tasksPerGoal) => Array.from({ length: count }, (_, goalIndex) => ({
   id: `g${goalIndex}`,
@@ -133,4 +133,95 @@ test('a full roadmap fits mobile viewports and a starter branch stays readable o
   const starter = build(goals(1, 4));
   assert.ok(starter.bounds.maxY - starter.bounds.minY < 400, 'four tasks should form a compact fan');
   assert.ok(fit(starter.bounds, 1100, 700, 110).scale >= 1, 'first goal text should fit at normal size');
+});
+
+test('goal spine forms one ordered route and tasks branch from interior points between consecutive stages', () => {
+  for (const orientation of ['horizontal', 'vertical']) {
+    const result = buildSpine(goals(3, 3), { orientation });
+    const mainIds = ['self', 'goal:g0', 'goal:g1', 'goal:g2', 'direction:current'];
+    const spine = result.edges.filter(edge => edge.kind === 'spine');
+    assert.equal(result.orientation, orientation);
+    assert.deepEqual(spine.map(({ from, to }) => ({ from, to })), mainIds.slice(1).map((id, index) => ({ from: mainIds[index], to: id })));
+    assert.equal(spine.at(-1).tentative, true);
+    assert.equal(spine.at(-1).dashed, true);
+    assert.ok(spine.slice(0, -1).every(edge => !edge.dashed));
+    assert.equal(result.nodes.filter(node => node.kind === 'direction').length, 1);
+    const terminal = result.nodes.find(node => node.id === 'direction:current');
+    assert.equal(terminal.key, 'data');
+    assert.equal(terminal.w, terminal.h);
+    const branches = result.edges.filter(edge => edge.kind === 'branch');
+    assert.equal(branches.length, 9);
+    for (const edge of branches) {
+      const task = result.nodes.find(node => node.id === edge.to);
+      const stage = Number(task.goalId.slice(1));
+      assert.equal(edge.from, `goal:${task.goalId}`);
+      assert.equal(edge.junction.from, edge.from);
+      assert.equal(edge.junction.to, mainIds[stage + 2]);
+      assert.ok(edge.junction.t > 0 && edge.junction.t < 1);
+      const a = result.nodes.find(node => node.id === edge.junction.from);
+      const b = result.nodes.find(node => node.id === edge.junction.to);
+      const axis = orientation === 'vertical' ? 'y' : 'x';
+      const extent = orientation === 'vertical' ? 'h' : 'w';
+      const junction = a[axis] + (b[axis] - a[axis]) * edge.junction.t;
+      assert.ok(junction > a[axis] + a[extent] / 2 && junction < b[axis] - b[extent] / 2, 'branch origins must be visible between milestone edges');
+      assert.ok(task[axis] > a[axis] && task[axis] < b[axis]);
+      if (orientation === 'vertical') near(task[axis], junction);
+    }
+    assert.ok(!result.nodes.some(node => node.kind === 'junction'), 'junctions are positions on edges, not extra milestones');
+  }
+  const horizontal = buildSpine(goals(3, 3));
+  const firstBranch = horizontal.edges.find(edge => edge.kind === 'branch');
+  near(firstBranch.junction.t, 0.3);
+  near(horizontal.nodes.find(node => node.id === firstBranch.to).x, 240 + 400 * 0.22);
+});
+
+test('spine rectangles never overlap in either orientation, including the previous direction and crowded stages', () => {
+  for (const orientation of ['horizontal', 'vertical']) {
+    for (const directionChanged of [false, true]) {
+      for (const input of [[], goals(1, 1), goals(3, 2), goals(3, 3), goals(3, 24), goals(4, index => index + 1)]) {
+        const result = buildSpine(input, { orientation, directionChanged });
+        for (let index = 0; index < result.nodes.length; index++) {
+          const a = result.nodes[index];
+          for (const b of result.nodes.slice(index + 1)) {
+            const overlaps = Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+            assert.equal(overlaps, false, `${orientation}, changed=${directionChanged}: ${a.id} overlaps ${b.id}`);
+          }
+          assert.ok(a.x - a.w / 2 >= result.bounds.minX && a.x + a.w / 2 <= result.bounds.maxX);
+          assert.ok(a.y - a.h / 2 >= result.bounds.minY && a.y + a.h / 2 <= result.bounds.maxY);
+        }
+        const current = result.nodes.find(node => node.id === 'direction:current');
+        assert.equal(current.key, directionChanged ? 'model' : 'data');
+        const previous = result.nodes.find(node => node.id === 'direction:previous');
+        assert.equal(Boolean(previous), directionChanged);
+        if (previous) {
+          assert.equal(previous.previous, true);
+          assert.equal(previous.key, 'data');
+          assert.ok(result.edges.some(edge => edge.kind === 'history' && edge.from === current.id && edge.to === previous.id));
+        }
+      }
+    }
+  }
+  for (const directionChanged of [false, true]) {
+    const { bounds } = buildSpine(goals(3, 3), { orientation: 'vertical', directionChanged });
+    assert.ok(bounds.minX >= -220 && bounds.maxX <= 220, 'mobile spine stays in its 440px wide corridor');
+  }
+});
+
+test('spine collapse preserves stage positions and valid manual positions while junctions retain live anchors', () => {
+  const input = goals(3, 3), full = buildSpine(input);
+  const collapsed = buildSpine(input, { collapsed: ['goal:g1'] });
+  assert.equal(collapsed.nodes.length, full.nodes.length - 3);
+  for (const node of collapsed.nodes) assert.deepEqual(node, full.nodes.find(other => other.id === node.id));
+  assert.ok(!collapsed.edges.some(edge => edge.kind === 'branch' && edge.from === 'goal:g1'));
+  const positions = { self: { x: -500, y: 60 }, 'goal:g0': { x: 300, y: 30 }, 'task:g0-t0': { x: 350, y: -200 }, 'goal:g2': { x: NaN, y: 0 } };
+  const moved = buildSpine(input, { positions });
+  for (const id of ['self', 'goal:g0', 'task:g0-t0']) {
+    const node = moved.nodes.find(node => node.id === id);
+    assert.equal(node.x, positions[id].x);
+    assert.equal(node.y, positions[id].y);
+  }
+  assert.deepEqual(moved.nodes.find(node => node.id === 'goal:g2'), full.nodes.find(node => node.id === 'goal:g2'));
+  assert.deepEqual(moved.edges, full.edges, 'renderer resolves unchanged anchor IDs against the moved nodes');
+  assert.deepEqual(buildSpine(input, { directionChanged: 'true' }), full);
+  assert.equal(buildSpine(null, null).nodes.length, 2);
 });
