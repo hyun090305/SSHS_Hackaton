@@ -1,3 +1,4 @@
 바로 시연: START_HERE.html을 브라우저에서 여세요.
 Vercel 배포: README.md의 안내를 참고해 이 폴더를 GitHub에 올리세요.
-START_HERE.html은 현재 버전의 단일 파일 복사본입니다. 수정은 dist 폴더에서 하세요.
+수정은 루트의 index.html, app.js, data.js, CSS 파일에서 하세요.
+npm run build를 실행하면 dist 폴더와 START_HERE.html이 함께 최신 버전으로 갱신됩니다.

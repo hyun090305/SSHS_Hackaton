@@ -1,7 +1,12 @@
 {
-  "name": "gyeol-explore",
+  "name": "ginome-project",
   "version": "1.0.0",
   "private": true,
-  "description": "관심에서 시작하는 가능성 지도",
-  "scripts": { "build": "node scripts/build.mjs", "check": "node --check dist/app.js && node --check dist/data.js" }
+  "description": "GINOME PROJECT — 관심과 경험을 연결하며 나의 가능성을 탐색하는 지도",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs",
+    "test": "node --test scripts/build.test.mjs scripts/progress.test.cjs"
+  }
 }
