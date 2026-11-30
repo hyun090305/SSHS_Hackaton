@@ -11,21 +11,25 @@
   <link rel="stylesheet" href="./readability.css">
   <link rel="stylesheet" href="./progress.css">
   <link rel="stylesheet" href="./onboarding.css">
+  <link rel="stylesheet" href="./home.css">
+  <link rel="stylesheet" href="./roadmap.css">
   <script src="./data.js" defer></script>
   <script src="./progress-model.js" defer></script>
   <script src="./progress.js" defer></script>
+  <script src="./roadmap-model.js" defer></script>
+  <script src="./roadmap.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./onboarding.js" defer></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="GINOME PROJECT 홈"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 6v20M8 16h9l7-9M17 16l7 9"/><circle cx="8" cy="6" r="3"/><circle cx="24" cy="7" r="3"/><circle cx="24" cy="25" r="3"/></svg></span><span class="brand-word">GINOME<span class="brand-english">PROJECT</span></span></a>
-    <nav class="topnav" aria-label="주 메뉴"><button class="nav-link active" id="profile-tab" aria-current="page">내 홈</button><button class="nav-link" id="map-tab">탐색 지도</button><button class="nav-link" id="saved-tab">나의 발견 <span id="saved-count">0</span></button></nav>
+    <nav class="topnav" aria-label="주 메뉴"><button class="nav-link active" id="profile-tab" aria-current="page">내 홈</button><button class="nav-link" id="roadmap-tab">gemonai project</button><button class="nav-link" id="map-tab">탐색 지도</button><button class="nav-link" id="saved-tab">나의 발견 <span id="saved-count">0</span></button></nav>
     <div class="header-end"><span class="header-motto">ginomai · 되어가다</span><button class="icon-button" id="help-button" aria-label="사용 방법"><span data-icon="help"></span></button><button class="avatar" id="profile-avatar" aria-label="내 탐색 프로필 열기">나</button></div>
   </header>
   <div class="workspace">
     <aside class="sidebar" aria-label="탐색 시작점">
-      <div class="sidebar-top"><span class="eyebrow">FOLLOW YOUR CURIOSITY</span><h1>어떤 호기심이<br>너를 움직여?</h1><p class="intro">작은 관심 하나에서,<br>생각지 못한 가능성까지.</p></div>
+      <div class="sidebar-top"><span class="eyebrow">BEYOND YOUR MAJOR</span><h1>내 전공에서<br>어디까지 갈까?</h1><p class="intro">공부와 연구, 프로젝트로<br>다음 가능성을 만나보세요.</p></div>
       <div class="search-wrap"><label class="search-box" for="search"><span data-icon="search"></span><input id="search" type="search" aria-label="관심사와 활동 검색" placeholder="관심사, 활동 찾아보기" autocomplete="off"><kbd>/</kbd></label><div class="search-results" id="search-results" hidden></div></div>
       <div class="section-label">여기서 시작해 볼까요?</div>
       <div class="start-list" id="start-list"></div>
@@ -47,6 +51,7 @@
         <div class="discovery-strip"><span class="strip-icon" data-icon="spark"></span><span id="discovery-copy">수학을 좋아한다면, 게임의 규칙을 만드는 일도 궁금하지 않을까요?</span><button id="discovery-button">연결 살펴보기</button></div>
       </section>
       <section id="saved-view" class="saved-view" hidden><div class="map-eyebrow">MY COLLECTION</div><h2>다시 만나고 싶은 가능성.</h2><p>탐색하며 마음이 움직였던 순간들을 모았어요.</p><div id="saved-grid" class="saved-grid"></div></section>
+      <section id="roadmap-view" class="roadmap-view" aria-label="현재의 나에서 이어지는 목표 로드맵" hidden></section>
       <section id="profile-view" class="profile-view" aria-label="나의 프로필과 탐색 기록" hidden></section>
     </main>
     <aside class="detail-panel" id="detail-panel" aria-label="선택한 가능성 상세 정보"></aside>
@@ -57,8 +62,10 @@
     <button class="dialog-close icon-button" id="close-profile" aria-label="프로필 편집 닫기"><span data-icon="close"></span></button>
     <span class="eyebrow">BUILD YOUR EXPLORER</span><h2 id="profile-dialog-title">지금의 나를 기록해요.</h2><p>정답은 없어요. 관심이 달라지면 언제든 고칠 수 있어요.</p>
     <form id="profile-form">
-      <label class="profile-form-label" for="profile-name">불리고 싶은 이름 <small>선택</small></label>
-      <input id="profile-name" name="nickname" type="text" maxlength="24" placeholder="예: 탐험가" autocomplete="nickname">
+      <label class="profile-form-label" for="profile-major">진학 예정 학과</label>
+      <input id="profile-major" name="major" type="text" maxlength="80" placeholder="예: 수학과, 컴퓨터공학과" required>
+      <label class="profile-form-label" for="profile-name">불리고 싶은 이름</label>
+      <input id="profile-name" name="nickname" type="text" maxlength="24" placeholder="예: 탐험가" autocomplete="nickname" required>
       <fieldset><legend class="profile-form-label">요즘 끌리는 것 <small>최대 5개</small></legend><div class="interest-options" id="interest-options"></div></fieldset>
       <label class="profile-form-label" for="profile-question">내가 탐색하고 싶은 질문 <small>선택</small></label>
       <textarea id="profile-question" name="question" rows="4" maxlength="600" placeholder="예: 수학을 좋아하는 내가 사람들과 함께 만들어볼 수 있는 것은?"></textarea>

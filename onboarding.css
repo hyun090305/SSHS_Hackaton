@@ -60,3 +60,11 @@ body.onboarding-open>.topbar,body.onboarding-open>.workspace{display:none!import
 @media(max-width:760px){.ginome-onboarding{display:block}.onboarding-brand-panel{min-height:0;padding:23px 24px}.onboarding-brand{font-size:13px;letter-spacing:1.4px;gap:9px}.onboarding-brand svg{width:30px;height:30px}.onboarding-brand-copy{margin-top:22px}.onboarding-brand-copy .onboarding-eyebrow{display:none}.onboarding-brand-copy h1{font-size:25px;line-height:1.5;letter-spacing:-1px;margin:0}.onboarding-brand-copy h1 br{display:none}.onboarding-brand-copy p,.onboarding-network,.onboarding-brand-bottom{display:none}.onboarding-form-panel{padding:28px 24px 35px}.onboarding-form-content{max-width:520px}.onboarding-steps{margin-bottom:29px;gap:24px}.onboarding-form-content h2{font-size:27px}.onboarding-description{font-size:15px;margin-bottom:25px}.onboarding-interest{min-height:75px}.onboarding-privacy{margin-top:22px}.onboarding-interest small{font-size:11px}}
 @media(max-width:390px){.onboarding-interest-grid{grid-template-columns:1fr}.onboarding-interest{min-height:62px}.onboarding-interest small{display:none}.onboarding-brand-copy h1{font-size:22px}.onboarding-form-content h2{font-size:24px}.onboarding-demo{font-size:12px}.onboarding-form-panel{padding:25px 20px 30px}}
 @media(prefers-reduced-motion:reduce){.ginome-onboarding *{transition:none!important}}
+
+/* Major-first onboarding for students before university. */
+#onboarding-major{width:100%;border:1px solid #d7e0ce;border-radius:10px;background:#fbfcf8;padding:14px 16px;color:#354c30;font:inherit;font-size:16px;line-height:1.8}
+#onboarding-major:focus{outline:3px solid #dcecc7;border-color:#95ae77}
+.onboarding-name-label{margin-top:22px}
+.onboarding-direction-number{font-size:12px;color:#82936f;letter-spacing:1px}
+.onboarding-interest strong{font-weight:500;font-size:14px;line-height:1.7}
+.onboarding-interest-grid+.onboarding-label{margin-top:25px}
