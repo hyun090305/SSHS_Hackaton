@@ -55,9 +55,9 @@
     return [{ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }];
   }
 
-  function build(rawGoals, rawPositions = {}, rawCollapsed = []) {
+  function cleanGoals(rawGoals) {
     const seenGoals = new Set(), seenTasks = new Set();
-    const goals = (Array.isArray(rawGoals) ? rawGoals : []).flatMap(input => {
+    return (Array.isArray(rawGoals) ? rawGoals : []).flatMap(input => {
       const goal = record(input);
       if (!sourceId(goal.id) || seenGoals.has(goal.id)) return [];
       seenGoals.add(goal.id);
@@ -69,6 +69,10 @@
       });
       return [{ id: goal.id, tasks }];
     });
+  }
+
+  function build(rawGoals, rawPositions = {}, rawCollapsed = []) {
+    const goals = cleanGoals(rawGoals);
     const positions = record(rawPositions);
     const collapsed = new Set(Array.isArray(rawCollapsed) ? rawCollapsed : []);
     const nodes = [], edges = [];
@@ -112,6 +116,67 @@
     return { nodes, edges, bounds };
   }
 
+  function buildSpine(rawGoals, rawOptions = {}) {
+    const options = record(rawOptions), goals = cleanGoals(rawGoals);
+    const orientation = options.orientation === 'vertical' ? 'vertical' : 'horizontal';
+    const vertical = orientation === 'vertical', positions = record(options.positions);
+    const collapsed = new Set(Array.isArray(options.collapsed) ? options.collapsed : []);
+    const changed = options.directionChanged === true;
+    const dimensions = {
+      self: { w: 140, h: 140 }, goal: { w: 180, h: 96 },
+      task: vertical ? { w: 136, h: 86 } : { w: 170, h: 76 },
+      direction: { w: 160, h: 160 },
+    };
+    const nodes = [], edges = [], main = [];
+    const at = (distance, cross = 0) => vertical ? { x: cross, y: distance } : { x: distance, y: cross };
+    function add(id, kind, point, extra = {}) {
+      const manual = ['self', 'goal', 'task'].includes(kind) ? position(positions[id]) : null;
+      const node = { id, kind, ...point, ...dimensions[kind], ...extra, ...(manual || {}) };
+      nodes.push(node);
+      return node;
+    }
+    main.push(add('self', 'self', at(0)));
+    let distance = 240;
+    const segments = [];
+    for (const goal of goals) {
+      main.push(add(`goal:${goal.id}`, 'goal', at(distance), { goalId: goal.id }));
+      // Only lengthen crowded stages: the common three-task demo keeps a compact
+      // 400px rhythm, while two alternating task lanes remain overlap-free.
+      const span = Math.max(400, vertical ? 106 * (goal.tasks.length - 1) : Math.ceil(194 * (goal.tasks.length - 1) / 1.12));
+      segments.push({ goal, distance, span });
+      distance += span;
+    }
+    main.push(add('direction:current', 'direction', at(distance), { key: changed ? 'model' : 'data', primary: true, tentative: true }));
+    for (let index = 1; index < main.length; index++) {
+      edges.push({ from: main[index - 1].id, to: main[index].id, kind: 'spine', ...(index === main.length - 1 ? { tentative: true, dashed: true } : {}) });
+    }
+    segments.forEach(({ goal, distance: start, span }, index) => {
+      if (collapsed.has(`goal:${goal.id}`) || collapsed.has(goal.id)) return;
+      const from = `goal:${goal.id}`, to = main[index + 2].id;
+      goal.tasks.forEach((task, taskIndex) => {
+        const lower = vertical ? 0.25 : 0.22, spread = vertical ? 0.5 : 0.56;
+        const t = goal.tasks.length === 1 ? 0.5 : lower + spread * taskIndex / (goal.tasks.length - 1);
+        const junctionT = vertical || goal.tasks.length === 1 ? t : 0.3 + 0.4 * taskIndex / (goal.tasks.length - 1);
+        const cross = (taskIndex % 2 === 0 ? -1 : 1) * (vertical ? 152 : 160);
+        const id = `task:${task.id}`;
+        add(id, 'task', at(start + span * t, cross), { goalId: goal.id, taskId: task.id });
+        edges.push({ from, to: id, kind: 'branch', junction: { from, to, t: junctionT } });
+      });
+    });
+    if (changed) {
+      const point = vertical ? { x: 120, y: distance + 220 } : { x: distance, y: 320 };
+      add('direction:previous', 'direction', point, { key: 'data', previous: true, w: 180, h: 96 });
+      edges.push({ from: 'direction:current', to: 'direction:previous', kind: 'history', tentative: true, dashed: true });
+    }
+    const bounds = {
+      minX: Math.min(...nodes.map(node => node.x - node.w / 2)),
+      minY: Math.min(...nodes.map(node => node.y - node.h / 2)),
+      maxX: Math.max(...nodes.map(node => node.x + node.w / 2)),
+      maxY: Math.max(...nodes.map(node => node.y + node.h / 2)),
+    };
+    return { nodes, edges, bounds, orientation };
+  }
+
   function fit(rawBounds, width, height, padding = 80) {
     const bounds = record(rawBounds);
     const validBounds = ['minX', 'minY', 'maxX', 'maxY'].every(key => finite(bounds[key])) && bounds.maxX >= bounds.minX && bounds.maxY >= bounds.minY;
@@ -136,5 +201,5 @@
     return { x: coordinate(point.x - (point.x - current.x) * ratio), y: coordinate(point.y - (point.y - current.y) * ratio), scale };
   }
 
-  return { build, normalizeView, fit, zoomAt };
+  return { build, buildSpine, normalizeView, fit, zoomAt };
 });

@@ -95,28 +95,36 @@
     return true;
   }
 
-  const VIEW_KEY = window.GinomeDemo?.active ? 'ginome-demo-canvas-v2' : 'ginome-roadmap-canvas-v1';
+  const VIEW_KEY = window.GinomeDemo?.active ? 'ginome-demo-spine-v3' : 'ginome-roadmap-canvas-v1';
   const branchColors = ['#7e9f62','#9a87b2','#b49a70','#709eaa','#ad8494','#789b88'];
   let viewState = null, layout = null, camera = null, resizeObserver = null, canvasSize = null;
-  let suppressClickUntil = 0, viewStorageAvailable = true;
+  let suppressClickUntil = 0, viewStorageAvailable = true, layoutOrientation = null;
+  const isDemo = () => Boolean(window.GinomeDemo?.active);
+  const orientationFor = width => width < 680 ? 'vertical' : 'horizontal';
+  const viewKey = () => isDemo() ? `${VIEW_KEY}-${layoutOrientation}` : VIEW_KEY;
   function allNodeIds() { return ['self',...state().goals.flatMap(goal=>[`goal:${goal.id}`,...goal.tasks.map(task=>`task:${task.id}`)])]; }
   function loadView() {
     const model=window.GinomeRoadmapLayout;
-    if(!viewState){let raw={};try{raw=JSON.parse(localStorage.getItem(VIEW_KEY)||'{}');}catch{}viewState=model.normalizeView(raw,allNodeIds());camera=viewState.camera;}
+    if(!viewState){let raw={};try{raw=JSON.parse(localStorage.getItem(viewKey())||'{}');}catch{}viewState=model.normalizeView(raw,allNodeIds());camera=viewState.camera;}
     else viewState=model.normalizeView({...viewState,camera},allNodeIds());
   }
   function saveView() {
     viewState.camera=camera;
-    try{localStorage.setItem(VIEW_KEY,JSON.stringify(viewState));viewStorageAvailable=true;}
+    try{localStorage.setItem(viewKey(),JSON.stringify(viewState));viewStorageAvailable=true;}
     catch{viewStorageAvailable=false;const label=document.querySelector('.rm-canvas-status');if(label)label.textContent='위치는 현재 화면에서만 유지돼요';}
   }
   function buildCanvasLayout(goals,positions,collapsed){
-    if(!window.GinomeDemo?.active)return window.GinomeRoadmapLayout.build(goals,positions,collapsed);
-    const nodes=[{id:'self',kind:'self',x:0,y:0,w:160,h:160}],edges=[];
-    const anchors=[[-260,-180,-510,-270],[260,-180,510,-270],[260,180,510,90]];
-    goals.forEach((goal,index)=>{const[x,y,tx,ty]=anchors[index];nodes.push({id:`goal:${goal.id}`,kind:'goal',goalId:goal.id,x,y,w:210,h:100});edges.push({from:'self',to:`goal:${goal.id}`});if(!collapsed.includes(`goal:${goal.id}`))goal.tasks.forEach((task,i)=>{nodes.push({id:`task:${task.id}`,kind:'task',goalId:goal.id,taskId:task.id,x:tx,y:ty+i*90,w:190,h:72});edges.push({from:`goal:${goal.id}`,to:`task:${task.id}`});});});
-    for(const node of nodes)if(positions[node.id])Object.assign(node,positions[node.id]);
-    return {nodes,edges,bounds:{minX:Math.min(...nodes.map(n=>n.x-n.w/2)),minY:Math.min(...nodes.map(n=>n.y-n.h/2)),maxX:Math.max(...nodes.map(n=>n.x+n.w/2)),maxY:Math.max(...nodes.map(n=>n.y+n.h/2))}};
+    if(!isDemo())return window.GinomeRoadmapLayout.build(goals,positions,collapsed);
+    return window.GinomeRoadmapLayout.buildSpine(goals,{orientation:layoutOrientation,positions,collapsed,directionChanged:window.GinomeDemo.directionChanged});
+  }
+  function canvasCamera(width,height,overview=false){
+    if(isDemo()&&layoutOrientation==='vertical'&&!overview){
+      const scale=Math.min(1,(width-28)/(layout.bounds.maxX-layout.bounds.minX));
+      return {scale,x:width/2-(layout.bounds.minX+layout.bounds.maxX)/2*scale,y:180};
+    }
+    const next=window.GinomeRoadmapLayout.fit(layout.bounds,width,height,isDemo()?44:110);
+    if(isDemo())next.y-=20;
+    return next;
   }
   function edgePath(a,b) {
     const dx=b.x-a.x,dy=b.y-a.y;
@@ -126,25 +134,32 @@
   function draw() {
     const container=document.querySelector('#roadmap-view');
     if(!container||!window.GinomeRoadmapLayout)return;
+    const orientation=orientationFor(container.clientWidth||window.innerWidth);
+    if(isDemo()&&layoutOrientation!==orientation){layoutOrientation=orientation;viewState=null;camera=null;}
     loadView();
     const current=state(),profile=profileValue(),count=summary();
     if(activeGoalId&&!current.goals.some(goal=>goal.id===activeGoalId))activeGoalId=null;
     layout=buildCanvasLayout(current.goals,viewState.positions,viewState.collapsed);
-    if(window.GinomeDemo?.active)addDemoDirections();
     if(!current.goals.length){
       const starters=[['major','전공 공부 시작하기',-320,-150],['research','연구실 알아보기',320,-150],['project','작은 프로젝트 해보기',320,150],['activity','공모전·활동 찾기',-320,150]];
       for(const [preset,title,x,y] of starters){layout.nodes.push({id:`starter:${preset}`,kind:'starter',preset,title,x,y,w:210,h:100});layout.edges.push({from:'self',to:`starter:${preset}`});}
       layout.bounds={minX:Math.min(...layout.nodes.map(n=>n.x-n.w/2)),minY:Math.min(...layout.nodes.map(n=>n.y-n.h/2)),maxX:Math.max(...layout.nodes.map(n=>n.x+n.w/2)),maxY:Math.max(...layout.nodes.map(n=>n.y+n.h/2))};
     }
     const goal=activeGoal(),ready=goal?.tasks.every(task=>task.completed),collapsed=goal&&viewState.collapsed.includes(`goal:${goal.id}`);
-    container.innerHTML=`<div class="rm-canvas-shell"><div class="rm-canvas-viewport" tabindex="0" aria-label="나의 목표 마인드맵. 빈 곳을 끌어 이동하고, 휠로 확대하거나 축소할 수 있어요."><div class="rm-canvas-world"><svg class="rm-canvas-edges" aria-hidden="true"></svg><div class="rm-canvas-nodes">${layout.nodes.map(node=>nodeHTML(node,current,profile)).join('')}</div></div></div><header class="rm-canvas-header"><span class="rm-kicker">genomai project</span><h2>나에게서 뻗어가는 다음.</h2><p>${current.goals.length?'노드를 눌러 살펴보고, 끌어서 배치하세요.':'궁금한 가지를 하나 골라, 내 목표로 연결해 보세요.'}</p></header><div class="rm-canvas-toolbar">${window.GinomeDemo?.active?'<span class="demo-top-badge">수학과 · 경로 설계 데모</span>':'<button type="button" class="rm-primary" data-rm-action="add-goal">+ 목표 추가</button>'}</div><div class="rm-canvas-status">${viewStorageAvailable?current.goals.length?`목표 ${count.goals} · 실행 ${count.completedTasks}/${count.totalTasks}`:'현재의 나 → 목표 → 실행': '위치는 현재 화면에서만 유지돼요'}</div>${goal&&!window.GinomeDemo?.active?`<section class="rm-node-menu" aria-label="선택한 목표 도구"><span class="rm-menu-title">${escape(goal.title)}</span><div><button type="button" data-rm-action="add-task" data-rm-goal="${escape(goal.id)}">+ 실행 가지</button><button type="button" data-rm-action="edit-goal" data-rm-goal="${escape(goal.id)}">수정</button><button type="button" data-rm-action="collapse-goal" data-rm-goal="${escape(goal.id)}">${collapsed?'가지 펼치기':'가지 접기'}</button><button type="button" data-rm-action="toggle-goal" data-rm-goal="${escape(goal.id)}" ${!goal.completed&&!ready?'disabled title="실행 가지를 모두 완료한 뒤 체크할 수 있어요"':''}>${goal.completed?'완료 취소':'목표 완료'}</button></div></section>`:''}<div class="rm-canvas-controls" aria-label="캔버스 보기 도구"><button type="button" data-rm-action="zoom-out" aria-label="캔버스 축소">−</button><span class="rm-canvas-zoom">100%</span><button type="button" data-rm-action="zoom-in" aria-label="캔버스 확대">+</button><span class="rm-control-divider"></span><button type="button" data-rm-action="fit-canvas" aria-label="전체 마인드맵 보기">전체 보기</button><button type="button" data-rm-action="reset-layout" aria-label="노드 위치 자동 정렬">정렬</button></div><p class="rm-canvas-hint">빈 곳 드래그 · 휠로 확대 · 노드 드래그로 배치</p>${window.GinomeDemo?.active?`<section class="demo-roadmap-guide"><span class="rm-kicker">${window.GinomeDemo.directionChanged?'경험 후 · 방향 업데이트':'단기 실행에서 장기 방향까지'}</span><h3>${window.GinomeDemo.directionChanged?'데이터 분석에서 수학 모델링으로.':'지금의 목표가 평생의 답은 아니니까.'}</h3><p>${window.GinomeDemo.directionChanged?'센서 데이터를 설명하는 수학에 더 끌렸다는 가정이에요. 이전 방향도 남겨두고 다음 경험으로 목표를 바꿔봅니다.':'입학 전 활동, 대학에서 쌓을 경험, 장기 방향이 연결됩니다. 새로운 활동을 해보면 방향도 달라질 수 있어요.'}</p><button class="demo-next" data-demo-action="direction">${window.GinomeDemo.directionChanged?'처음의 방향 다시 보기':'새 경험 뒤 목표 변화 보기'}</button><button class="demo-back" data-demo-action="reset">데모 처음으로</button></section>`:''}</div>`;
+    container.innerHTML=`<div class="rm-canvas-shell ${isDemo()?`is-spine is-${layoutOrientation}`:''}"><div class="rm-canvas-viewport" tabindex="0" aria-label="나의 목표 마인드맵. 빈 곳을 끌어 이동하고, 휠로 확대하거나 축소할 수 있어요."><div class="rm-canvas-world"><svg class="rm-canvas-edges" aria-hidden="true"></svg><div class="rm-canvas-nodes">${layout.nodes.map(node=>nodeHTML(node,current,profile)).join('')}</div></div></div><header class="rm-canvas-header"><span class="rm-kicker">genomai project</span><h2>${isDemo()?'지금의 나에서, 다음의 나로.':'나에게서 뻗어가는 다음.'}</h2><p>${isDemo()?'줄기를 따라 목표를, 곁가지에서 해볼 일을 살펴봐요.':current.goals.length?'노드를 눌러 살펴보고, 끌어서 배치하세요.':'궁금한 가지를 하나 골라, 내 목표로 연결해 보세요.'}</p></header><div class="rm-canvas-toolbar">${window.GinomeDemo?.active?'<span class="demo-top-badge">수학과 · 경로 설계 데모</span>':'<button type="button" class="rm-primary" data-rm-action="add-goal">+ 목표 추가</button>'}</div><div class="rm-canvas-status">${viewStorageAvailable?isDemo()?'중간 목표 3개 · 구체적인 활동 9개':current.goals.length?`목표 ${count.goals} · 실행 ${count.completedTasks}/${count.totalTasks}`:'현재의 나 → 목표 → 실행': '위치는 현재 화면에서만 유지돼요'}</div>${goal&&!window.GinomeDemo?.active?`<section class="rm-node-menu" aria-label="선택한 목표 도구"><span class="rm-menu-title">${escape(goal.title)}</span><div><button type="button" data-rm-action="add-task" data-rm-goal="${escape(goal.id)}">+ 실행 가지</button><button type="button" data-rm-action="edit-goal" data-rm-goal="${escape(goal.id)}">수정</button><button type="button" data-rm-action="collapse-goal" data-rm-goal="${escape(goal.id)}">${collapsed?'가지 펼치기':'가지 접기'}</button><button type="button" data-rm-action="toggle-goal" data-rm-goal="${escape(goal.id)}" ${!goal.completed&&!ready?'disabled title="실행 가지를 모두 완료한 뒤 체크할 수 있어요"':''}>${goal.completed?'완료 취소':'목표 완료'}</button></div></section>`:''}<div class="rm-canvas-controls" aria-label="캔버스 보기 도구"><button type="button" data-rm-action="zoom-out" aria-label="캔버스 축소">−</button><span class="rm-canvas-zoom">100%</span><button type="button" data-rm-action="zoom-in" aria-label="캔버스 확대">+</button><span class="rm-control-divider"></span><button type="button" data-rm-action="fit-canvas" aria-label="전체 마인드맵 보기">전체 보기</button><button type="button" data-rm-action="reset-layout" aria-label="노드 위치 자동 정렬">정렬</button></div><p class="rm-canvas-hint">빈 곳 드래그 · 휠로 확대 · 노드 드래그로 배치</p>${window.GinomeDemo?.active?`<section class="demo-roadmap-guide"><span class="rm-kicker">${window.GinomeDemo.directionChanged?'경험 후 · 방향 업데이트':'단기 실행에서 장기 방향까지'}</span><h3>${window.GinomeDemo.directionChanged?'데이터 분석에서 수학 모델링으로.':'지금의 목표가 평생의 답은 아니니까.'}</h3><p>${window.GinomeDemo.directionChanged?'센서 실험에서 수학으로 현상을 설명하는 재미를 발견했어요. 이전 방향은 기록으로 남깁니다.':'작은 활동을 해보며 중간 목표를 지나가요. 새 경험이 생기면, 끝에서 바라보는 목표도 달라집니다.'}</p><button class="demo-next" data-demo-action="direction">${window.GinomeDemo.directionChanged?'처음의 방향 다시 보기':'새 경험 뒤 목표 변화 보기'}</button><button class="demo-back" data-demo-action="reset">데모 처음으로</button></section>`:''}</div>`;
     const viewport=container.querySelector('.rm-canvas-viewport');
     const rect=viewport.getBoundingClientRect();
     canvasSize={width:rect.width,height:rect.height};
-    if(!camera&&rect.width&&rect.height)camera=window.GinomeRoadmapLayout.fit(layout.bounds,rect.width,rect.height,110);
+    if(!camera&&rect.width&&rect.height)camera=canvasCamera(rect.width,rect.height);
     paintCanvas();bindCanvas(viewport);
     resizeObserver?.disconnect();
-    resizeObserver=new ResizeObserver(entries=>{const r=entries[0].contentRect;if(!r.width||!r.height)return;if(!camera)camera=window.GinomeRoadmapLayout.fit(layout.bounds,r.width,r.height,110);else if(canvasSize){camera.x+=(r.width-canvasSize.width)/2;camera.y+=(r.height-canvasSize.height)/2;}canvasSize={width:r.width,height:r.height};paintCamera();});
+    resizeObserver=new ResizeObserver(entries=>{
+      const r=entries[0].contentRect;if(!r.width||!r.height)return;
+      if(isDemo()&&orientationFor(r.width)!==layoutOrientation){draw();return;}
+      if(!camera)camera=canvasCamera(r.width,r.height);
+      else if(canvasSize){camera.x+=(r.width-canvasSize.width)/2;camera.y+=(r.height-canvasSize.height)/2;}
+      canvasSize={width:r.width,height:r.height};paintCamera();
+    });
     resizeObserver.observe(viewport);
   }
   const demoDirections=[
@@ -152,33 +167,25 @@
     {key:'data',title:'데이터 분석·사이언스',goalId:'demo-project',notes:'관측한 값에서 규칙을 찾는 일이 재미있다면, 통계·프로그래밍과 수학을 연결할 수 있어요. 작은 데이터 프로젝트가 다음 경험의 출발점입니다.'},
     {key:'model',title:'수학 모델링 연구',goalId:'demo-research',notes:'실제 현상을 수식으로 설명하는 데 더 끌렸다는 데모 상황입니다. 미분방정식과 수치 계산, 연구실 경험으로 이 방향이 맞는지 더 살펴봅니다.'}
   ];
-  function addDemoDirections(){
-    const center=layout.nodes.find(n=>n.id==='self');
-    for(const direction of demoDirections){
-      const goal=layout.nodes.find(n=>n.id===`goal:${direction.goalId}`);if(!goal)continue;
-      const coordinates={education:[-260,180],data:[0,-270],model:[0,270]};
-      const [x,y]=coordinates[direction.key],changed=window.GinomeDemo.directionChanged;
-      const node={...direction,id:`direction:${direction.key}`,kind:'direction',x,y,w:230,h:110,primary:direction.key===(changed?'model':'data'),previous:changed&&direction.key==='data'};
-      layout.nodes.push(node);layout.edges.push({from:goal.id,to:node.id});
-    }
-    layout.bounds={minX:Math.min(...layout.nodes.map(n=>n.x-n.w/2)),minY:Math.min(...layout.nodes.map(n=>n.y-n.h/2)),maxX:Math.max(...layout.nodes.map(n=>n.x+n.w/2)),maxY:Math.max(...layout.nodes.map(n=>n.y+n.h/2))};
-  }
   function openDemoGoal(id){const goal=findGoal(id);if(!goal)return;showDialog(goal.title,`<p class="rm-dialog-intro">${escape(goal.notes)}</p><h3 class="rm-small-label">이 시기에 해볼 경험</h3><ul class="demo-activity-steps">${goal.tasks.map(task=>`<li>${escape(task.title)}</li>`).join('')}</ul><button class="rm-primary" data-rm-action="close-dialog">가지 살펴보기</button>`);}
   function openDemoDirection(key){const direction=demoDirections.find(d=>d.key===key);if(!direction)return;showDialog(direction.title,`<span class="rm-task-type-pill">장기 방향 · 잠정적인 목표</span><p class="rm-dialog-intro">${escape(direction.notes)}</p><p class="demo-example-label">활동을 해보며 바꿀 수 있는 방향입니다. 확정된 진로나 진로 적합도 판정이 아니에요.</p><button class="rm-primary" data-rm-action="close-dialog">지도에서 연결 보기</button>`);}
-  document.addEventListener('ginome:demo-reset',()=>{viewState=null;camera=null;activeGoalId=null;try{localStorage.removeItem(VIEW_KEY);}catch{}});
-  document.addEventListener('ginome:demo-direction',()=>{if(document.querySelector('#roadmap-view')&&!document.querySelector('#roadmap-view').hidden)draw();});
+  document.addEventListener('ginome:demo-reset',()=>{viewState=null;camera=null;activeGoalId=null;try{for(const axis of ['horizontal','vertical'])localStorage.removeItem(`${VIEW_KEY}-${axis}`);}catch{}});
+  document.addEventListener('ginome:demo-direction',()=>{if(document.querySelector('#roadmap-view')&&!document.querySelector('#roadmap-view').hidden){draw();if(layoutOrientation==='vertical')focusDirection();}});
   function nodeHTML(node,current,profile) {
-    const style=`left:${node.x}px;top:${node.y}px;`;
-    if(node.kind==='direction')return `<button type="button" class="rm-mindmap-node rm-node-goal rm-node-direction ${node.primary?'is-primary':''} ${node.previous?'is-previous':''}" data-rm-action="open-direction" data-rm-direction="${node.key}" style="${style}--branch:${node.primary?'#658e64':'#9a9b94'}"><span class="rm-node-kicker">${node.primary?'현재 바라보는 방향':node.previous?'이전 방향 · 기록으로 남김':'열려 있는 다른 방향'}</span><strong class="rm-node-title">${escape(node.title)}</strong><span class="rm-node-meta">장기 목표 · 바뀔 수 있어요</span></button>`;
-    if(node.kind==='self')return `<button type="button" class="rm-mindmap-node rm-node-self" data-rm-node="self" data-rm-action="edit-self" style="${style}" aria-label="지금의 나 ${escape(profile.name)} ${escape(profile.major)} 기록 수정"><span class="rm-self-label">지금의 나</span><strong class="rm-node-title">${escape(profile.name||'나')}</strong><span class="rm-self-major">${escape(profile.major||'입학 전')}</span><span class="rm-node-meta">나의 출발점</span></button>`;
+    const style=`left:${node.x}px;top:${node.y}px;width:${node.w}px;height:${node.h}px;`;
+    if(node.kind==='direction'){
+      const direction=demoDirections.find(item=>item.key===node.key);
+      return `<button type="button" class="rm-mindmap-node rm-node-goal rm-node-direction ${node.primary?'is-primary':''} ${node.previous?'is-previous':''}" data-rm-action="open-direction" data-rm-direction="${node.key}" style="${style}--branch:${node.primary?'#658e64':'#9a9b94'}"><span class="rm-node-kicker">${node.previous?'이전 목표 · 기록':'궁극적 목표'}</span><strong class="rm-node-title">${escape(direction?.title)}</strong><span class="rm-node-meta">${node.previous?'지나온 방향':'지금의 방향 · 바뀔 수 있어요'}</span></button>`;
+    }
+    if(node.kind==='self')return `<button type="button" class="rm-mindmap-node rm-node-self" data-rm-node="self" data-rm-action="edit-self" style="${style}" aria-label="지금의 나 ${escape(profile.name)} ${escape(profile.major)} ${isDemo()?'살펴보기':'기록 수정'}"><span class="rm-self-label">지금의 나</span><strong class="rm-node-title">${escape(profile.name||'나')}</strong><span class="rm-self-major">${escape(profile.major||'입학 전')}</span><span class="rm-node-meta">나의 출발점</span></button>`;
     if(node.kind==='starter')return `<button type="button" class="rm-mindmap-node rm-node-goal is-ghost" data-rm-action="starter" data-rm-preset="${node.preset}" style="${style}" aria-label="${escape(node.title)} 목표 예시"><span class="rm-node-kicker">+ 첫 목표</span><strong class="rm-node-title">${escape(node.title)}</strong></button>`;
     const goal=current.goals.find(goal=>goal.id===node.goalId),index=current.goals.indexOf(goal),color=branchColors[index%branchColors.length];
     if(node.kind==='goal'){
       const complete=goal.tasks.filter(task=>task.completed).length,folded=viewState.collapsed.includes(node.id);
-      return `<button type="button" class="rm-mindmap-node rm-node-goal ${activeGoalId===goal.id?'is-selected':''} ${goal.completed?'is-done':''}" data-rm-node="${escape(node.id)}" data-rm-action="select-goal" data-rm-goal="${escape(goal.id)}" style="${style}--branch:${color}" aria-label="목표 ${escape(goal.title)} 준비 ${complete}/${goal.tasks.length}" aria-pressed="${activeGoalId===goal.id}"><span class="rm-node-kicker">${window.GinomeDemo?.active?(window.GinomeDemo.roadmap.goals.find(g=>g.id===goal.id)?.horizon||'다음 경험'):goal.completed?'✓ 완료한 목표':'나의 목표'}</span><strong class="rm-node-title">${escape(goal.title)}</strong><span class="rm-node-meta">${folded?'가지 접힘 · ':''}${complete}/${goal.tasks.length} 실행</span></button>${window.GinomeDemo?.active?'':`<button type="button" class="rm-node-add" data-rm-anchor="${escape(node.id)}" data-rm-action="add-task" data-rm-goal="${escape(goal.id)}" style="left:${node.x+126}px;top:${node.y}px;--branch:${color}" aria-label="${escape(goal.title)}에 실행 가지 추가">+</button>`}`;
+      return `<button type="button" class="rm-mindmap-node rm-node-goal ${activeGoalId===goal.id?'is-selected':''} ${goal.completed?'is-done':''}" data-rm-node="${escape(node.id)}" data-rm-action="select-goal" data-rm-goal="${escape(goal.id)}" style="${style}--branch:${color}" aria-label="목표 ${escape(goal.title)} 준비 ${complete}/${goal.tasks.length}" ${isDemo()?'':`aria-pressed="${activeGoalId===goal.id}"`}><span class="rm-node-kicker">${window.GinomeDemo?.active?`중간 목표 ${String(index+1).padStart(2,'0')}`:goal.completed?'✓ 완료한 목표':'나의 목표'}</span><strong class="rm-node-title">${escape(isDemo()?goal.title.split(' · ').slice(1).join(' · '):goal.title)}</strong><span class="rm-node-meta">${isDemo()?escape(window.GinomeDemo.roadmap.goals[index]?.horizon):''}${isDemo()?'':folded?'가지 접힘 · ':''}${isDemo()?'':`${complete}/${goal.tasks.length} 실행`}</span></button>${window.GinomeDemo?.active?'':`<button type="button" class="rm-node-add" data-rm-anchor="${escape(node.id)}" data-rm-action="add-task" data-rm-goal="${escape(goal.id)}" style="left:${node.x+126}px;top:${node.y}px;--branch:${color}" aria-label="${escape(goal.title)}에 실행 가지 추가">+</button>`}`;
     }
     const task=goal.tasks.find(task=>task.id===node.taskId);
-    return `<button type="button" class="rm-mindmap-node rm-node-task ${task.completed?'is-done':''}" data-rm-node="${escape(node.id)}" data-rm-action="open-task" data-rm-goal="${escape(goal.id)}" data-rm-task="${escape(task.id)}" style="${style}--branch:${color}" aria-label="${escape(task.title)} ${task.completed?'완료':'준비 중'}"><span class="rm-node-icon" aria-hidden="true">${task.completed?'✓':icon(task.type).glyph}</span><span class="rm-node-kicker">${icon(task.type).label}</span><strong class="rm-node-title">${escape(task.title)}</strong></button>`;
+    return `<button type="button" class="rm-mindmap-node rm-node-task ${task.completed?'is-done':''}" data-rm-node="${escape(node.id)}" data-rm-action="open-task" data-rm-goal="${escape(goal.id)}" data-rm-task="${escape(task.id)}" style="${style}--branch:${color}" aria-label="${escape(task.title)} ${task.completed?'완료':'준비 중'}"><span class="rm-node-icon" aria-hidden="true">${task.completed?'✓':icon(task.type).glyph}</span><span class="rm-node-kicker">${isDemo()&&task.type==='custom'?'활동 기록':icon(task.type).label}</span><strong class="rm-node-title">${escape(task.title)}</strong></button>`;
   }
   function paintCamera(){
     const world=document.querySelector('.rm-canvas-world');if(!world||!camera)return;
@@ -191,10 +198,24 @@
     document.querySelectorAll('[data-rm-node]').forEach(el=>{const node=byId.get(el.dataset.rmNode);if(node){el.style.left=`${node.x}px`;el.style.top=`${node.y}px`;}});
     document.querySelectorAll('[data-rm-anchor]').forEach(el=>{const node=byId.get(el.dataset.rmAnchor);if(node){el.style.left=`${node.x+126}px`;el.style.top=`${node.y}px`;}});
     const svg=document.querySelector('.rm-canvas-edges');
-    if(svg)svg.innerHTML=layout.edges.map(edge=>{const a=byId.get(edge.from),b=byId.get(edge.to);if(!a||!b)return '';const goal=current.goals.find(g=>g.id===(b.goalId||a.goalId));const index=current.goals.indexOf(goal),color=branchColors[Math.max(0,index)%branchColors.length];const completed=b.kind==='goal'?goal?.completed:b.kind==='task'?goal?.tasks.find(t=>t.id===b.taskId)?.completed:false;return `<path class="rm-mindmap-edge ${b.kind==='task'?'task-edge':'goal-edge'} ${b.kind==='starter'?'ghost':''} ${b.kind==='direction'?'direction-edge':''} ${b.primary?'primary-edge':''} ${b.previous?'previous-edge':''} ${completed?'done':''}" style="--branch:${color}" d="${edgePath(a,b)}" vector-effect="non-scaling-stroke"/>`;}).join('');
+    if(svg)svg.innerHTML=layout.edges.map(edge=>{
+      const from=byId.get(edge.from),b=byId.get(edge.to);if(!from||!b)return '';
+      let a=from;
+      if(edge.junction){const start=byId.get(edge.junction.from),end=byId.get(edge.junction.to);if(start&&end)a={x:start.x+(end.x-start.x)*edge.junction.t,y:start.y+(end.y-start.y)*edge.junction.t};}
+      const goal=current.goals.find(g=>g.id===(b.goalId||from.goalId)),index=current.goals.indexOf(goal),color=branchColors[Math.max(0,index)%branchColors.length];
+      const completed=b.kind==='goal'?goal?.completed:b.kind==='task'?goal?.tasks.find(t=>t.id===b.taskId)?.completed:false;
+      const classes=[b.kind==='task'?'task-edge':'goal-edge',edge.kind?`${edge.kind}-edge`:'',edge.tentative?'tentative':'',b.kind==='starter'?'ghost':'',b.kind==='direction'?'direction-edge':'',b.primary?'primary-edge':'',b.previous?'previous-edge':'',completed?'done':''].join(' ');
+      let path=edge.kind==='spine'?`M${a.x},${a.y} L${b.x},${b.y}`:edgePath(a,b);
+      if(edge.kind==='branch')path=layoutOrientation==='horizontal'?`M${a.x},${a.y} C${a.x+36},${a.y} ${b.x},${a.y+(b.y-a.y)*.6} ${b.x},${b.y}`:`M${a.x},${a.y} C${a.x},${a.y+36} ${a.x+(b.x-a.x)*.6},${b.y} ${b.x},${b.y}`;
+      return `<path class="rm-mindmap-edge ${classes}" style="--branch:${color}" d="${path}" vector-effect="non-scaling-stroke"/>${edge.junction?`<circle class="rm-branch-junction" cx="${a.x}" cy="${a.y}" r="3" style="--branch:${color}"/>`:''}`;
+    }).join('');
     paintCamera();
   }
-  function fitCanvas(){const v=document.querySelector('.rm-canvas-viewport');if(!v||!layout)return;camera=window.GinomeRoadmapLayout.fit(layout.bounds,v.clientWidth,v.clientHeight,110);paintCamera();saveView();}
+  function fitCanvas(){const v=document.querySelector('.rm-canvas-viewport');if(!v||!layout)return;camera=canvasCamera(v.clientWidth,v.clientHeight,true);paintCamera();saveView();}
+  function focusDirection(){
+    const v=document.querySelector('.rm-canvas-viewport'),node=layout.nodes.find(n=>n.id==='direction:current');if(!v||!node||!camera)return;
+    camera.x=v.clientWidth/2-node.x*camera.scale;camera.y=Math.max(220,v.clientHeight*.4)-node.y*camera.scale;paintCamera();saveView();
+  }
   function zoomCanvas(factor,point){const v=document.querySelector('.rm-canvas-viewport');if(!v||!camera)return;camera=window.GinomeRoadmapLayout.zoomAt(camera,point||{x:v.clientWidth/2,y:v.clientHeight/2},factor);paintCamera();saveView();}
   function focusNode(id){document.querySelector(`[data-rm-node="${CSS.escape(id)}"]`)?.focus({preventScroll:true});}
   function moveNodes(id,dx,dy,base){
