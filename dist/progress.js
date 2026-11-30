@@ -32,6 +32,7 @@
     return `<svg viewBox="0 0 240 220" class="home-character" aria-hidden="true"><ellipse cx="120" cy="193" rx="67" ry="12" fill="#dfe8d5"/><path d="M78 124Q63 124 65 151L71 165H86" fill="#d3bc94" stroke="#657657" stroke-width="3"/><path d="M91 165V186Q91 194 103 194H112V164M130 164V186Q130 194 143 194H151V166" fill="#54674b"/><path d="M84 121Q120 105 153 121L165 159Q167 171 154 174H86Q73 170 77 158Z" fill="#a9c78e" stroke="#657657" stroke-width="3"/><path d="M91 129 103 173M144 126 136 173" stroke="#e5eddb" stroke-width="7"/><rect x="102" y="150" width="35" height="24" rx="7" fill="#e2ccaa" stroke="#657657" stroke-width="3"/><path d="M83 80Q83 43 120 43Q159 43 159 81V102Q157 132 121 133Q84 132 83 102Z" fill="#f5e8ce" stroke="#657657" stroke-width="3"/><path d="M81 88Q71 54 98 40Q130 22 151 46Q170 55 159 88L147 73Q117 87 94 72Z" fill="#526a49"/><circle cx="105" cy="102" r="3.5" fill="#43583b"/><circle cx="138" cy="102" r="3.5" fill="#43583b"/><path d="M115 113Q121 118 127 113" fill="none" stroke="#647a52" stroke-width="2.5" stroke-linecap="round"/><path d="M120 39V23" stroke="#6c8a50" stroke-width="3"/><path d="M120 30Q98 29 103 14Q120 11 120 30M121 25Q123 5 141 9Q144 24 121 25" fill="#a3c67b" stroke="#6c8a50" stroke-width="2"/>${level > 1 ? '<path d="m185 57 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#b5c795"/><circle cx="56" cy="96" r="4" fill="#cbb88d"/>' : ''}</svg>`;
   }
   function draw() {
+    if(window.GinomeDemo?.active){window.GinomeDemo.drawHome(character);return;}
     const p = stats(), road = roadmapSummary();
     const name = state.profile.name || '탐색자';
     const major = state.profile.major || '내 전공';
@@ -63,6 +64,7 @@
       </div>`;
   }
   function sync(snapshot) {
+    if(window.GinomeDemo?.active){if(!$('#profile-view').hidden)draw();return;}
     saved = snapshot.saved.filter(id=>byId.has(id)); completed = snapshot.done.filter(id=>byId.has(id));
     const before = JSON.stringify(state);
     state.selected = snapshot.selected; state.origin = snapshot.origin; state.trail = snapshot.trail;
@@ -116,15 +118,15 @@
     if(event.target.closest('[data-edit-profile]'))openEditor();if(event.target.closest('[data-back-to-map]'))document.dispatchEvent(new CustomEvent('gyeol:navigate',{detail:'map'}));});
   window.GyeolProgress = {
     sync, draw, noteHTML, bindNote, openEditor,
-    profile: () => ({...state.profile,interests:[...state.profile.interests]}),
-    hasProfile: () => state.onboarded,
+    profile: () => window.GinomeDemo?.active ? {...window.GinomeDemo.profile,interests:[...window.GinomeDemo.profile.interests]} : ({...state.profile,interests:[...state.profile.interests]}),
+    hasProfile: () => window.GinomeDemo?.active || state.onboarded,
     createProfile: profile => {
       state = window.GyeolProgressModel.normalize({...state,profile,onboarded:true},ids);
       const first=state.profile.interests[0]||'math';
       state.selected=first;state.origin=first;state.trail=[first];
       const success=saveState();updateMini();draw();return success;
     },
-    resume: () => ({ selected:state.selected,origin:state.origin,trail:state.trail.length?state.trail:[state.selected] }),
-    starts: () => state.profile.interests.length ? state.profile.interests.slice(0,3) : ['math','human','making'],
+    resume: () => window.GinomeDemo?.active ? {selected:'math',origin:'math',trail:['math']} : ({ selected:state.selected,origin:state.origin,trail:state.trail.length?state.trail:[state.selected] }),
+    starts: () => window.GinomeDemo?.active ? window.GinomeDemo.profile.interests : state.profile.interests.length ? state.profile.interests.slice(0,3) : ['math','human','making'],
   };
 })();
