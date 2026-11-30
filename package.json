@@ -7,6 +7,6 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node --test scripts/build.test.mjs scripts/progress.test.cjs scripts/roadmap.test.cjs"
+    "test": "node --test scripts/build.test.mjs scripts/progress.test.cjs scripts/roadmap.test.cjs scripts/roadmap-layout.test.cjs scripts/demo.test.cjs"
   }
 }

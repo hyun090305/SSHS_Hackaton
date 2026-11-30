@@ -13,10 +13,14 @@
   <link rel="stylesheet" href="./onboarding.css">
   <link rel="stylesheet" href="./home.css">
   <link rel="stylesheet" href="./roadmap.css">
+  <link rel="stylesheet" href="./roadmap-canvas.css">
+  <link rel="stylesheet" href="./demo.css">
   <script src="./data.js" defer></script>
+  <script src="./demo.js" defer></script>
   <script src="./progress-model.js" defer></script>
   <script src="./progress.js" defer></script>
   <script src="./roadmap-model.js" defer></script>
+  <script src="./roadmap-layout.js" defer></script>
   <script src="./roadmap.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./onboarding.js" defer></script>
@@ -24,7 +28,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="GINOME PROJECT 홈"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 6v20M8 16h9l7-9M17 16l7 9"/><circle cx="8" cy="6" r="3"/><circle cx="24" cy="7" r="3"/><circle cx="24" cy="25" r="3"/></svg></span><span class="brand-word">GINOME<span class="brand-english">PROJECT</span></span></a>
-    <nav class="topnav" aria-label="주 메뉴"><button class="nav-link active" id="profile-tab" aria-current="page">내 홈</button><button class="nav-link" id="roadmap-tab">gemonai project</button><button class="nav-link" id="map-tab">탐색 지도</button><button class="nav-link" id="saved-tab">나의 발견 <span id="saved-count">0</span></button></nav>
+    <nav class="topnav" aria-label="주 메뉴"><button class="nav-link active" id="profile-tab" aria-current="page">내 홈</button><button class="nav-link" id="roadmap-tab">genomai project</button><button class="nav-link" id="map-tab">탐색 지도</button><button class="nav-link" id="saved-tab">선배의 경로 <span id="saved-count" hidden>0</span></button></nav>
     <div class="header-end"><span class="header-motto">ginomai · 되어가다</span><button class="icon-button" id="help-button" aria-label="사용 방법"><span data-icon="help"></span></button><button class="avatar" id="profile-avatar" aria-label="내 탐색 프로필 열기">나</button></div>
   </header>
   <div class="workspace">
@@ -39,7 +43,7 @@
     </aside>
     <main class="main-area" id="main-area">
       <section class="map-view" id="map-view" aria-label="관심과 활동 연결 지도">
-        <div class="map-heading"><div><div class="map-eyebrow"><span class="tiny-spark">✳</span> MY POSSIBILITY MAP</div><h2>호기심은 서로 연결되어 있으니까.</h2><p>마음이 가는 점을 눌러, 그 너머를 탐색해 보세요.</p></div><button class="map-view-label" id="show-all"><span data-icon="network"></span> 전체 지도</button></div>
+        <div class="map-heading"><div><div class="map-eyebrow"><span class="tiny-spark">✳</span> ACTIVITY EXPLORER</div><h2>해볼 일에서, 새로운 가능성으로.</h2><p>서로 다른 활동을 연결하면 어떤 길이 생길까요?</p></div><button class="map-view-label" id="show-all"><span data-icon="network"></span> 전체 지도</button></div>
         <div class="graph-container" id="graph-container">
           <svg class="graph" id="graph" viewBox="0 0 1000 820" aria-label="관심사 노드를 선택하면 연결과 상세 설명이 나타납니다"><defs><pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dfe5dc"/></pattern><filter id="soft-shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#3c4d35" flood-opacity=".10"/></filter></defs><rect width="100%" height="100%" fill="url(#dot-grid)"/><g id="graph-viewport"><g id="edges"></g><g id="nodes"></g></g></svg>
           <div class="graph-hint" id="graph-hint"><span data-icon="mouse"></span><span>점을 눌러 탐색 · 빈 곳을 끌어 이동</span></div>
@@ -57,7 +61,7 @@
     <aside class="detail-panel" id="detail-panel" aria-label="선택한 가능성 상세 정보"></aside>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <dialog id="help-dialog"><button class="dialog-close icon-button" id="close-help" aria-label="사용 방법 닫기"><span data-icon="close"></span></button><div class="help-mark">✳</div><span class="eyebrow">GINOME PROJECT</span><h2>Explore who you can become.</h2><p><strong>ginomai</strong>는 ‘되다, 생겨나다’를 뜻하는 그리스어예요. GINOME PROJECT는 여기에서 영감을 받아, 탐색과 경험을 통해 자신을 만들어가는 과정을 돕습니다.</p><p>관심사, 탐구, 실제 활동의 연결을 따라가고, 직접 해보고, 달라진 생각을 기록해 보세요.</p><div class="help-step"><span data-icon="network"></span><div><strong>호기심을 따라 움직이기</strong><p>점이나 연결된 가능성을 누르면 탐색이 이어져요.</p></div></div><div class="help-step"><span data-icon="bookmark"></span><div><strong>마음이 가는 가능성 모으기</strong><p>저장한 항목은 ‘나의 발견’에서 다시 볼 수 있어요.</p></div></div><div class="help-step"><span data-icon="sprout"></span><div><strong>작은 활동으로 직접 확인하기</strong><p>각 가능성의 ‘오늘 해볼 작은 실험’을 시도해 보세요.</p></div></div><p class="help-note">콘텐츠는 탐색을 돕기 위한 예시이며 진로 적합도 검사나 실제 인물의 사례가 아닙니다. 저장한 항목과 활동 기록은 이 브라우저에 보관됩니다.</p><button class="primary-button" id="start-exploring">탐색 시작하기</button></dialog>
+  <dialog id="help-dialog"><button class="dialog-close icon-button" id="close-help" aria-label="사용 방법 닫기"><span data-icon="close"></span></button><div class="help-mark">✳</div><span class="eyebrow">GINOME PROJECT · DEMO</span><h2>작은 활동에서, 나의 다음 방향으로.</h2><p><strong>ginomai</strong>에서 영감을 받은, 자신이 되어가는 과정을 위한 지도입니다.</p><div class="help-step"><span>01</span><div><strong>구체적인 활동을 따라가요</strong><p>수학과 진학 예정 학생의 이야기로 선형대수학, 파이썬, 아두이노, 데이터 분석을 만납니다.</p></div></div><div class="help-step"><span>02</span><div><strong>같은 전공의 다른 경로를 봐요</strong><p>다양한 분야를 결합한 가상 선배 경로를 참고합니다.</p></div></div><div class="help-step"><span>03</span><div><strong>단기 실행과 장기 방향을 연결해요</strong><p>마인드맵을 이동·확대하고 노드를 눌러 살펴보세요. 새로운 경험 후 목표가 바뀌는 장면도 볼 수 있어요.</p></div></div><p class="help-note">입력 없이 따라가는 시연용 데모입니다. 선배 경로는 가상 사례이며, 진로 적합도 검사나 실제 추천 결과가 아닙니다.</p><button class="primary-button" id="start-exploring">확인</button></dialog>
   <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-dialog-title">
     <button class="dialog-close icon-button" id="close-profile" aria-label="프로필 편집 닫기"><span data-icon="close"></span></button>
     <span class="eyebrow">BUILD YOUR EXPLORER</span><h2 id="profile-dialog-title">지금의 나를 기록해요.</h2><p>정답은 없어요. 관심이 달라지면 언제든 고칠 수 있어요.</p>
