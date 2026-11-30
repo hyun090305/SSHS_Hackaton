@@ -1,0 +1,7 @@
+{
+  "name": "gyeol-explore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "관심에서 시작하는 가능성 지도",
+  "scripts": { "build": "node scripts/build.mjs", "check": "node --check dist/app.js && node --check dist/data.js" }
+}

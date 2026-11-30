@@ -1,0 +1,52 @@
+/* Presentation-sized text and clear focus without hiding other possibilities. */
+.intro{font-size:16px;color:#6c7663;line-height:1.85}
+.section-label{font-size:14px;color:#78826f}
+.search-box input{font-size:14px}
+.search-box input::placeholder{font-size:12px;color:#7c8672}
+.start-button{font-size:14px}
+.journey-list button{font-size:14px;color:#68775a}
+.journey-tip{font-size:12px;color:#86917b}
+.sidebar-bottom p,.sidebar-bottom>button{font-size:13px;color:#748367}
+.map-heading p{font-size:14px;color:#7b886e}
+.map-view-label{font-size:13px;color:#657650}
+.node-label{font-size:17px;fill:#405331;stroke-width:4px}
+.node-subtitle{font-size:12px;fill:#758764}
+.graph-node.selected .node-label{font-size:21px;fill:#2f4823}
+.graph-node.dim{opacity:1}
+.graph-node.dim .node-circle{opacity:.65}
+.graph-node.dim .node-icon{opacity:.65}
+.graph-node.dim .node-label{fill:#89967a}
+.graph-edge.dim{opacity:.45}
+.graph-hint{font-size:12px;color:#859374}
+.legend{font-size:12px;color:#748467}
+.legend .legend-note{font-size:11px;color:#919c85}
+.discovery-strip{font-size:13px;color:#6d8058}
+.discovery-strip button{font-size:13px;color:#43632a}
+.detail-topline{font-size:12px;color:#7b8b6a}
+.detail-topline svg,.detail-section h3 svg,.experiment-label svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.detail-badge{font-size:12px;color:#637b47}
+.detail-description{font-size:16px;color:#6d7b61;line-height:1.85}
+.detail-tags span{font-size:12px;color:#7b8a6b}
+.save-button{font-size:14px;color:#58713f}
+.detail-section h3{font-size:14px}
+.activity-list li{font-size:14px;color:#6a7b5b}
+.workday span{font-size:12px;color:#7e8d6d}
+.workday p{font-size:14px;color:#6c7f5b}
+.connection-button strong{font-size:14px;color:#435935}
+.connection-button small{font-size:12px;color:#7b8c69}
+.experiment-label{font-size:14px;color:#58703e}
+.experiment-time{font-size:12px;color:#7b8c68}
+.experiment h4{font-size:16px}
+.experiment p{font-size:14px;color:#6a7e57}
+.experiment button{font-size:14px}
+.detail-footer{font-size:12px;color:#8c987f}
+.saved-card p{font-size:16px;color:#6d7c5d}
+.saved-card .card-open{font-size:14px}
+.saved-view>p{font-size:16px;color:#778766}
+dialog>p{font-size:16px;color:#6d7c5d}
+.help-step strong{font-size:16px}
+.help-step p{font-size:14px;color:#778766}
+.primary-button{font-size:14px}
+@media(max-width:1250px){.discovery-strip{font-size:12px}.discovery-strip button{font-size:12px}.section-label{font-size:13px}.search-box input::placeholder{font-size:11px}.map-heading p{font-size:13px}.legend .legend-note{display:none}}
+@media(max-width:1020px){.map-heading p{font-size:12px}.journey-list button{font-size:12px}.intro{font-size:14px}.detail-description{font-size:15px}}
+@media(max-width:680px){.start-button{font-size:12px}.search-box input::placeholder{font-size:14px}.map-heading p{font-size:12px}.detail-description{font-size:16px}.map-heading h2{font-size:19px}.map-view-label{font-size:11px}.legend{font-size:12px}.node-label{font-size:22px}.graph-node.selected .node-label{font-size:25px}.node-subtitle{font-size:15px}}

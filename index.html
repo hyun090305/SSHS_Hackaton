@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f9f6">
+  <meta name="description" content="직업 이름보다, 당신의 호기심에서 시작해요. 관심과 활동의 연결을 따라 나만의 가능성을 발견하는 지도, 결.">
+  <title>결 — 관심에서 시작하는 가능성 지도</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./readability.css">
+  <script src="./data.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="결 홈"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 6v20M8 16h9l7-9M17 16l7 9"/><circle cx="8" cy="6" r="3"/><circle cx="24" cy="7" r="3"/><circle cx="24" cy="25" r="3"/></svg></span><span class="brand-word">결<span class="brand-english">gyeol</span></span></a>
+    <nav class="topnav" aria-label="주 메뉴"><button class="nav-link active" id="map-tab" aria-current="page">가능성 지도</button><button class="nav-link" id="saved-tab">나의 발견 <span id="saved-count">0</span></button></nav>
+    <div class="header-end"><span class="header-motto">정해진 길 밖의 가능성</span><button class="icon-button" id="help-button" aria-label="사용 방법"><span data-icon="help"></span></button><span class="avatar" aria-label="나의 탐색">나</span></div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="탐색 시작점">
+      <div class="sidebar-top"><span class="eyebrow">FOLLOW YOUR CURIOSITY</span><h1>어떤 호기심이<br>너를 움직여?</h1><p class="intro">작은 관심 하나에서,<br>생각지 못한 가능성까지.</p></div>
+      <div class="search-wrap"><label class="search-box" for="search"><span data-icon="search"></span><input id="search" type="search" aria-label="관심사와 활동 검색" placeholder="관심사, 활동 찾아보기" autocomplete="off"><kbd>/</kbd></label><div class="search-results" id="search-results" hidden></div></div>
+      <div class="section-label">여기서 시작해 볼까요?</div>
+      <div class="start-list" id="start-list"></div>
+      <section class="journey-section"><div class="section-label">지금까지의 발자국 <button id="clear-journey" title="탐색 경로 초기화" aria-label="탐색 경로 초기화"><span data-icon="reset"></span></button></div><ol id="journey-list" class="journey-list"></ol><p class="journey-tip">어디로 이어질지는, 탐색하며 발견해요.</p></section>
+      <div class="sidebar-bottom"><div class="small-orbit" aria-hidden="true"><span></span><span></span><span></span></div><p>아직 이름 붙이지 않은<br><strong>너의 가능성을 찾아서.</strong></p><button id="random-button">뜻밖의 연결 만나기 <span data-icon="shuffle"></span></button></div>
+    </aside>
+    <main class="main-area" id="main-area">
+      <section class="map-view" id="map-view" aria-label="관심과 활동 연결 지도">
+        <div class="map-heading"><div><div class="map-eyebrow"><span class="tiny-spark">✳</span> MY POSSIBILITY MAP</div><h2>호기심은 서로 연결되어 있으니까.</h2><p>마음이 가는 점을 눌러, 그 너머를 탐색해 보세요.</p></div><button class="map-view-label" id="show-all"><span data-icon="network"></span> 전체 지도</button></div>
+        <div class="graph-container" id="graph-container">
+          <svg class="graph" id="graph" viewBox="0 0 1000 820" aria-label="관심사 노드를 선택하면 연결과 상세 설명이 나타납니다"><defs><pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dfe5dc"/></pattern><filter id="soft-shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#3c4d35" flood-opacity=".10"/></filter></defs><rect width="100%" height="100%" fill="url(#dot-grid)"/><g id="graph-viewport"><g id="edges"></g><g id="nodes"></g></g></svg>
+          <div class="graph-hint" id="graph-hint"><span data-icon="mouse"></span><span>점을 눌러 탐색 · 빈 곳을 끌어 이동</span></div>
+          <div class="graph-tooltip" id="graph-tooltip" role="tooltip" hidden></div>
+          <div class="graph-controls"><button id="zoom-in" aria-label="지도 확대"><span data-icon="plus"></span></button><span id="zoom-label">100%</span><button id="zoom-out" aria-label="지도 축소"><span data-icon="minus"></span></button><span class="control-divider"></span><button id="fit-map" aria-label="지도 위치와 배율 초기화"><span data-icon="expand"></span></button></div>
+          <div class="legend"><span><i class="legend-interest"></i>관심</span><span><i class="legend-explore"></i>탐구</span><span><i class="legend-action"></i>활동</span><span class="legend-note">다양한 연결의 예시</span></div>
+        </div>
+        <div class="discovery-strip"><span class="strip-icon" data-icon="spark"></span><span id="discovery-copy">수학을 좋아한다면, 게임의 규칙을 만드는 일도 궁금하지 않을까요?</span><button id="discovery-button">연결 살펴보기</button></div>
+      </section>
+      <section id="saved-view" class="saved-view" hidden><div class="map-eyebrow">MY COLLECTION</div><h2>다시 만나고 싶은 가능성.</h2><p>탐색하며 마음이 움직였던 순간들을 모았어요.</p><div id="saved-grid" class="saved-grid"></div></section>
+    </main>
+    <aside class="detail-panel" id="detail-panel" aria-label="선택한 가능성 상세 정보"></aside>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="help-dialog"><button class="dialog-close icon-button" id="close-help" aria-label="사용 방법 닫기"><span data-icon="close"></span></button><div class="help-mark">✳</div><span class="eyebrow">A LITTLE GUIDE</span><h2>진로는 발견해 가는 과정이니까.</h2><p>결은 관심사, 탐구, 실제 활동 사이의 연결을 보여주는 지도예요. 하나의 정답 대신 직접 탐색할 수 있는 여러 갈래를 제안해요.</p><div class="help-step"><span data-icon="network"></span><div><strong>호기심을 따라 움직이기</strong><p>점이나 연결된 가능성을 누르면 탐색이 이어져요.</p></div></div><div class="help-step"><span data-icon="bookmark"></span><div><strong>마음이 가는 가능성 모으기</strong><p>저장한 항목은 ‘나의 발견’에서 다시 볼 수 있어요.</p></div></div><div class="help-step"><span data-icon="sprout"></span><div><strong>작은 활동으로 직접 확인하기</strong><p>각 가능성의 ‘오늘 해볼 작은 실험’을 시도해 보세요.</p></div></div><p class="help-note">콘텐츠는 탐색을 돕기 위한 예시이며 진로 적합도 검사나 실제 인물의 사례가 아닙니다. 저장한 항목과 활동 기록은 이 브라우저에 보관됩니다.</p><button class="primary-button" id="start-exploring">탐색 시작하기</button></dialog>
+</body>
+</html>
