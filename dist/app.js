@@ -26,7 +26,10 @@
   function readSet(key){try{const data=JSON.parse(localStorage.getItem(key)||'[]');return new Set(Array.isArray(data)?data.filter(id=>byId.has(id)):[]);}catch{return new Set();}}
   const saved = readSet('gyeol-saved-v1');
   const done = readSet('gyeol-done-v1');
-  let selected='math',origin='math',trail=['math'],view='map',allVisible=false;
+  const progress=window.GyeolProgress;
+  const resume=progress.resume();
+  let selected=resume.selected,origin=resume.origin,trail=resume.trail,view='map',allVisible=false;
+  function syncProgress(trackVisit=true){progress.sync({selected,origin,trail,saved:[...saved],done:[...done],trackVisit});}
   let scale=1,panX=0,panY=0,drag=null,dragMoved=false,toastTimer;
   const kindNames={interest:'관심에서 시작하기',explore:'새로운 관점으로 탐구하기',action:'직접 해보며 발견하기'};
   const colors={interest:{fill:'#eaf3db',stroke:'#bad29c',icon:'#738957'},explore:{fill:'#f0ecf7',stroke:'#c5b8da',icon:'#9985b3'},action:{fill:'#fcf0e7',stroke:'#e7c4a7',icon:'#bd9878'}};
@@ -34,7 +37,7 @@
   function toast(message){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),2400);}
   function persist(key,set){try{localStorage.setItem(key,JSON.stringify([...set]));return true;}catch{toast('브라우저 저장이 제한되어 있어요. 현재 화면에서는 계속 사용할 수 있어요.');return false;}}
   function drawStarts(){
-    $('#start-list').innerHTML=['math','human','making'].map(id=>{const n=byId.get(id);return `<button class="start-button ${origin===id?'active':''}" data-start="${id}" aria-pressed="${origin===id}"><span class="start-icon">${n.glyph}</span><span>${n.title}</span><span class="start-indicator" aria-hidden="true">·</span></button>`;}).join('');
+    $('#start-list').innerHTML=progress.starts().map(id=>{const n=byId.get(id);return `<button class="start-button ${origin===id?'active':''}" data-start="${id}" aria-pressed="${origin===id}"><span class="start-icon">${n.glyph}</span><span>${n.title}</span><span class="start-indicator" aria-hidden="true">·</span></button>`;}).join('');
   }
   function drawTrail(){
     $('#journey-list').innerHTML=trail.map((id,i)=>`<li><button data-node="${id}" ${i===trail.length-1?'aria-current="step"':''}>${byId.get(id).title}</button></li>`).join('');
@@ -57,6 +60,7 @@
     }).join('');
     $('#show-all').innerHTML=`${icon('network')} ${allVisible?'연결에 집중':'전체 지도'}`;
     $('#show-all').setAttribute('aria-pressed',String(allVisible));
+    $('#mobile-connections').innerHTML=`<h3>${byId.get(selected).title}에서 이어지는 가능성</h3><div>${neighbors(selected).map(({node})=>`<button data-node="${node.id}">${node.glyph} ${node.title}</button>`).join('')}</div>`;
   }
   function art(n){
     const color=colors[n.kind];
@@ -64,9 +68,10 @@
   }
   function drawDetail(){
     const n=byId.get(selected),related=neighbors(selected);
-    $('#detail-panel').innerHTML=`<div class="detail-topline"><span>${icon('compass')} 발견한 가능성</span><span>${nodes.indexOf(n)+1} / ${nodes.length}</span></div>${art(n)}<span class="detail-badge">${kindNames[n.kind]}</span><h2>${n.title}</h2><p class="detail-description">${n.description}</p><div class="detail-tags">${n.tags.map(t=>`<span>#${t}</span>`).join('')}</div><button class="save-button ${saved.has(n.id)?'saved':''}" id="save-current" aria-pressed="${saved.has(n.id)}">${icon(saved.has(n.id)?'check':'bookmark')}${saved.has(n.id)?'나의 발견에 저장했어요':'이 가능성 저장하기'}</button><section class="detail-section"><h3>실제로는 이런 일을 해요</h3><ul class="activity-list">${n.activities.map(a=>`<li>${a}</li>`).join('')}</ul><div class="workday"><span>이런 하루를 상상해 볼 수 있어요</span><p>${n.day}</p></div></section><section class="detail-section"><h3>${icon('network')} 여기서 이어지는 가능성 <span style="color:#a6af99;font-size:11px;font-weight:400">${related.length}</span></h3><div class="connections">${related.map(({node,reason})=>`<button class="connection-button" data-node="${node.id}"><span class="connection-icon" style="background:${colors[node.kind].fill};color:${colors[node.kind].icon}">${node.glyph}</span><span><strong>${node.title}</strong><small>${reason}</small></span><span class="connection-plus" aria-hidden="true">+</span></button>`).join('')}</div></section><section class="experiment"><div class="experiment-label">${icon('sprout')} 오늘 해볼 작은 실험 <span class="experiment-time">${n.experiment[2]}</span></div><h4>${n.experiment[0]}</h4><p>${n.experiment[1]}</p><button id="complete-experiment" class="${done.has(n.id)?'done':''}" aria-pressed="${done.has(n.id)}">${icon(done.has(n.id)?'check':'plus')}${done.has(n.id)?'직접 해봤어요 · 완료 취소':'직접 해봤어요'}</button></section><p class="detail-footer">탐색을 돕는 예시입니다. 하나의 관심이 정해진 직업이나 삶으로 이어지는 것은 아니에요.</p>`;
-    $('#save-current').addEventListener('click',()=>toggleSaved(n.id));
-    $('#complete-experiment').addEventListener('click',()=>{const had=done.has(n.id);had?done.delete(n.id):done.add(n.id);persist('gyeol-done-v1',done);drawDetail();toast(had?'활동 완료 표시를 취소했어요.':'작은 실험 하나가 새로운 발견이 되었네요.');});
+    $('#detail-panel').innerHTML=`<div class="detail-topline"><span>${icon('compass')} 발견한 가능성</span><span>${nodes.indexOf(n)+1} / ${nodes.length}</span></div>${art(n)}<span class="detail-badge">${kindNames[n.kind]}</span><h2>${n.title}</h2><p class="detail-description">${n.description}</p><div class="detail-tags">${n.tags.map(t=>`<span>#${t}</span>`).join('')}</div><button class="save-button ${saved.has(n.id)?'saved':''}" id="save-current" aria-pressed="${saved.has(n.id)}">${icon(saved.has(n.id)?'check':'bookmark')}${saved.has(n.id)?'나의 발견에 저장했어요':'이 가능성 저장하기'}</button><section class="detail-section"><h3>실제로는 이런 일을 해요</h3><ul class="activity-list">${n.activities.map(a=>`<li>${a}</li>`).join('')}</ul><div class="workday"><span>이런 하루를 상상해 볼 수 있어요</span><p>${n.day}</p></div></section><section class="detail-section"><h3>${icon('network')} 여기서 이어지는 가능성 <span style="color:#a6af99;font-size:11px;font-weight:400">${related.length}</span></h3><div class="connections">${related.map(({node,reason})=>`<button class="connection-button" data-node="${node.id}"><span class="connection-icon" style="background:${colors[node.kind].fill};color:${colors[node.kind].icon}">${node.glyph}</span><span><strong>${node.title}</strong><small>${reason}</small></span><span class="connection-plus" aria-hidden="true">+</span></button>`).join('')}</div></section><section class="experiment"><div class="experiment-label">${icon('sprout')} 오늘 해볼 작은 실험 <span class="experiment-time">${n.experiment[2]}</span></div><h4>${n.experiment[0]}</h4><p>${n.experiment[1]}</p><button id="complete-experiment" class="${done.has(n.id)?'done':''}" aria-pressed="${done.has(n.id)}">${icon(done.has(n.id)?'check':'plus')}${done.has(n.id)?'직접 해봤어요 · 완료 취소':'직접 해봤어요'}</button></section>${progress.noteHTML(n.id)}<p class="detail-footer">탐색을 돕는 예시입니다. 하나의 관심이 정해진 직업이나 삶으로 이어지는 것은 아니에요.</p>`;
+    progress.bindNote(n.id);
+    $('#save-current').addEventListener('click',()=>{toggleSaved(n.id);$('#save-current').focus({preventScroll:true});});
+    $('#complete-experiment').addEventListener('click',()=>{const had=done.has(n.id);had?done.delete(n.id):done.add(n.id);const stored=persist('gyeol-done-v1',done);syncProgress();drawDetail();$('#complete-experiment').focus({preventScroll:true});if(stored)toast(had?'활동 완료 표시를 취소했어요.':'활동을 기록했어요. 내 탐색에 30 XP가 반영됐어요.');});
     const suggested=selected==='math'?byId.get('game'):related.find(({node})=>node.kind!==n.kind)?.node||related[0]?.node;
     if(suggested){$('#discovery-copy').textContent=`‘${n.title}’에서 만난 ‘${suggested.title}’. 어떤 연결이 있을까요?`;$('#discovery-button').dataset.target=suggested.id;}
     if(selected==='math')$('#discovery-copy').textContent='수학을 좋아한다면, 게임의 규칙을 만드는 일도 궁금하지 않을까요?';
@@ -75,19 +80,34 @@
     if(!byId.has(id))return;
     selected=id;allVisible=false;
     if(reset){origin=id;trail=[id];resetView();}else if(trail[trail.length-1]!==id){trail=[...trail,id].slice(-5);}
-    setTab('map');drawStarts();drawTrail();drawGraph();drawDetail();$('#detail-panel').scrollTop=0;$('#search-results').hidden=true;
+    setTab('map');syncProgress();drawStarts();drawTrail();drawGraph();drawDetail();ensureSelectedVisible();$('#detail-panel').scrollTop=0;$('#search-results').hidden=true;
     if(focus){const node=$(`[data-graph-node="${id}"]`);node?.focus({preventScroll:true});}
     if(window.matchMedia('(max-width: 680px)').matches&&!reset){$('#detail-panel').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});}
   }
   function toggleSaved(id){
-    const had=saved.has(id);had?saved.delete(id):saved.add(id);const stored=persist('gyeol-saved-v1',saved);updateSavedCount();drawGraph();drawDetail();if(view==='saved')drawSaved();if(stored)toast(had?'나의 발견에서 삭제했어요.':'나의 발견에 저장했어요.');
+    const had=saved.has(id);had?saved.delete(id):saved.add(id);const stored=persist('gyeol-saved-v1',saved);updateSavedCount();syncProgress();drawGraph();drawDetail();if(view==='saved')drawSaved();if(stored)toast(had?'나의 발견에서 삭제했어요.':'나의 발견에 저장했어요.');
   }
   function updateSavedCount(){$('#saved-count').textContent=saved.size;}
   function drawSaved(){
     $('#saved-grid').innerHTML=saved.size?[...saved].map(id=>{const n=byId.get(id);return `<article class="saved-card"><button class="card-remove icon-button" data-remove="${id}" aria-label="${n.title} 저장 취소">${icon('close')}</button><span class="card-glyph" style="background:${colors[n.kind].fill};color:${colors[n.kind].icon}">${n.glyph}</span><h3>${n.title}</h3><p>${n.description}</p><button class="card-open" data-node="${id}">이어서 탐색하기</button></article>`;}).join(''):`<div class="empty-state"><span>✳</span><h3>아직 펼쳐지지 않은 가능성.</h3><p>지도에서 마음이 가는 점을 누르고 저장해 보세요.<br>나만의 관심 지도가 조금씩 만들어질 거예요.</p><button class="primary-button" id="return-map">지도 탐색하기</button></div>`;
     $('#return-map')?.addEventListener('click',()=>setTab('map'));
   }
-  function setTab(tab){view=tab;$('#map-view').hidden=tab!=='map';$('#saved-view').hidden=tab!=='saved';$('#map-tab').classList.toggle('active',tab==='map');$('#saved-tab').classList.toggle('active',tab==='saved');$('#map-tab').setAttribute('aria-current',tab==='map'?'page':'false');$('#saved-tab').setAttribute('aria-current',tab==='saved'?'page':'false');if(tab==='saved')drawSaved();}
+  function setTab(tab){
+    view=tab;
+    for(const name of ['map','saved','profile']){
+      $(`#${name}-view`).hidden=tab!==name;
+      $(`#${name}-tab`).classList.toggle('active',tab===name);
+      $(`#${name}-tab`).setAttribute('aria-current',tab===name?'page':'false');
+    }
+    $('.workspace').classList.toggle('profile-open',tab==='profile');
+    $('#detail-panel').hidden=tab==='profile';
+    if(tab==='saved')drawSaved();
+    if(tab==='profile')progress.draw();
+  }
+  function ensureSelectedVisible(){
+    const n=byId.get(selected),x=n.x*scale+panX,y=n.y*scale+panY;
+    if(x<100||x>900||y<150||y>720){panX=500-n.x*scale;panY=410-n.y*scale;transform();}
+  }
   function transform(){$('#graph-viewport').setAttribute('transform',`translate(${panX} ${panY}) scale(${scale})`);$('#zoom-label').textContent=`${Math.round(scale*100)}%`;$('#zoom-in').disabled=scale>=1.8;$('#zoom-out').disabled=scale<=.65;}
   function zoom(delta,x=500,y=410){const previous=scale;scale=Math.min(1.8,Math.max(.65,Math.round((scale+delta)*100)/100));panX=x-(x-panX)*scale/previous;panY=y-(y-panY)*scale/previous;transform();}
   function resetView(){scale=1;panX=0;panY=0;transform();}
@@ -99,11 +119,15 @@
     $('#search-results').innerHTML=matches.length?matches.map(n=>`<button class="search-result" data-node="${n.id}"><span style="color:${colors[n.kind].icon}">${n.glyph}</span><span>${n.title}<small>${n.subtitle}</small></span></button>`).join(''):'<p class="no-results">아직 이 관심은 지도에 없어요.<br>‘패턴’, ‘사람’, ‘만들기’로 찾아보세요.</p>';
     $('#search-results').hidden=false;
   }
-  hydrateIcons();drawStarts();drawTrail();drawGraph();drawDetail();updateSavedCount();transform();
+  document.addEventListener('gyeol:toast',event=>toast(event.detail));
+  document.addEventListener('gyeol:navigate',event=>{setTab(event.detail);if(event.detail==='map')syncProgress();});
+  document.addEventListener('ginome:home',()=>{const next=progress.resume();selected=next.selected;origin=next.origin;trail=next.trail;syncProgress(false);drawStarts();drawTrail();drawGraph();drawDetail();setTab('profile');});
+  document.addEventListener('gyeol:profile-updated',drawStarts);
+  hydrateIcons();syncProgress(false);drawStarts();drawTrail();drawGraph();drawDetail();updateSavedCount();transform();setTab('profile');
   document.addEventListener('click',event=>{
     const start=event.target.closest('[data-start]');if(start){selectNode(start.dataset.start,{reset:true});return;}
     const n=event.target.closest('[data-node]');if(n){selectNode(n.dataset.node);return;}
-    const remove=event.target.closest('[data-remove]');if(remove){toggleSaved(remove.dataset.remove);return;}
+    const remove=event.target.closest('[data-remove]');if(remove){toggleSaved(remove.dataset.remove);($('#saved-grid button')||$('#saved-tab')).focus({preventScroll:true});return;}
     if(!event.target.closest('.search-wrap'))$('#search-results').hidden=true;
   });
   $('#nodes').addEventListener('click',event=>{const n=event.target.closest('[data-graph-node]');if(n&&!dragMoved)selectNode(n.dataset.graphNode);});
@@ -117,11 +141,12 @@
   $('#clear-journey').addEventListener('click',()=>{selectNode(origin,{reset:true});toast('시작점으로 돌아왔어요. 새로운 연결을 찾아보세요.');});
   $('#random-button').addEventListener('click',()=>{const choices=nodes.filter(n=>!trail.includes(n.id)&&n.id!==selected);selectNode(choices[Math.floor(Math.random()*choices.length)].id);toast('익숙한 관심 밖에서 새로운 연결을 만나 보세요.');});
   $('#discovery-button').addEventListener('click',()=>selectNode($('#discovery-button').dataset.target));
-  $('#map-tab').addEventListener('click',()=>setTab('map'));$('#saved-tab').addEventListener('click',()=>setTab('saved'));
+  $('#profile-tab').addEventListener('click',()=>setTab('profile'));$('#profile-avatar').addEventListener('click',()=>setTab('profile'));$('#explorer-mini').addEventListener('click',()=>setTab('profile'));
+  $('#map-tab').addEventListener('click',()=>{setTab('map');syncProgress();});$('#saved-tab').addEventListener('click',()=>setTab('saved'));
   $('#search').addEventListener('input',search);$('#search').addEventListener('focus',search);
   $('#search').addEventListener('keydown',event=>{if(event.key==='Escape'){$('#search-results').hidden=true;$('#search').blur();}if(event.key==='ArrowDown'){event.preventDefault();$('#search-results .search-result')?.focus();}if(event.key==='Enter'){const n=$('#search-results [data-node]');if(n){selectNode(n.dataset.node);$('#search').blur();}}});
-  $('#search-results').addEventListener('keydown',event=>{const items=[...$('#search-results').querySelectorAll('button')],i=items.indexOf(document.activeElement);if(event.key==='ArrowDown'){event.preventDefault();items[(i+1)%items.length]?.focus();}if(event.key==='ArrowUp'){event.preventDefault();items[(i-1+items.length)%items.length]?.focus();}if(event.key==='Escape'){$('#search-results').hidden=true;$('#search').focus();}});
-  document.addEventListener('keydown',event=>{if(event.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)&&!$('#help-dialog').open){event.preventDefault();$('#search').focus();}});
+  $('#search-results').addEventListener('keydown',event=>{const items=[...$('#search-results').querySelectorAll('button')],i=items.indexOf(document.activeElement);if(event.key==='ArrowDown'){event.preventDefault();items[(i+1)%items.length]?.focus();}if(event.key==='ArrowUp'){event.preventDefault();items[(i-1+items.length)%items.length]?.focus();}if(event.key==='Escape'){$('#search').focus();$('#search-results').hidden=true;}});
+  document.addEventListener('keydown',event=>{if(event.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){event.preventDefault();$('#search').focus();}});
   $('#help-button').addEventListener('click',()=>$('#help-dialog').showModal());$('#close-help').addEventListener('click',()=>$('#help-dialog').close());$('#start-exploring').addEventListener('click',()=>$('#help-dialog').close());
   $('#help-dialog').addEventListener('click',event=>{if(event.target===$('#help-dialog')){const rect=$('#help-dialog').getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)$('#help-dialog').close();}});
 })();

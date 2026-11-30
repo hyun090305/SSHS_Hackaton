@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-for (const file of ['index.html', 'styles.css', 'readability.css', 'data.js', 'app.js']) {
-  if (!existsSync(`dist/${file}`)) throw new Error(`Missing dist/${file}`);
-}
-console.log('Gyeol static app is ready in dist/');
+// Keep `node build.mjs` working; the implementation lives in scripts/.
+import { buildSite } from './scripts/build.mjs';
+await buildSite();
